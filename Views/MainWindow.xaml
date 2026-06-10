@@ -1,0 +1,489 @@
+<Window x:Class="StudyTimerApp.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:StudyTimerApp.Views"
+        xmlns:vm="clr-namespace:StudyTimerApp.ViewModels"
+        xmlns:tb="clr-namespace:H.NotifyIcon;assembly=H.NotifyIcon.Wpf"
+        xmlns:dd="clr-namespace:GongSolutions.Wpf.DragDrop;assembly=GongSolutions.Wpf.DragDrop"
+        mc:Ignorable="d"
+        Title="Study Timer App" Height="820" Width="1185" MinHeight="740" MinWidth="1020"
+        Background="{DynamicResource Theme.BackgroundBrush}">
+
+    <Window.Resources>
+        <tb:TaskbarIcon x:Key="NotifyIcon"
+                        Visibility="Visible"
+                        ToolTipText="Study Timer App"
+                        TrayLeftMouseDoubleClick="NotifyIcon_TrayLeftMouseDoubleClick">
+            <tb:TaskbarIcon.IconSource>
+                <tb:GeneratedIconSource Text="S"
+                                        Background="{DynamicResource Theme.PrimaryBrush}"
+                                        Foreground="White" />
+            </tb:TaskbarIcon.IconSource>
+            <tb:TaskbarIcon.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Show" Click="Show_Click" />
+                    <Separator />
+                    <MenuItem Header="Exit" Click="Exit_Click" />
+                </ContextMenu>
+            </tb:TaskbarIcon.ContextMenu>
+        </tb:TaskbarIcon>
+
+        <!-- Icon Font Resource -->
+        <FontFamily x:Key="SegoeMDL2">Segoe MDL2 Assets</FontFamily>
+
+        <!-- Status Color Converter (Simple Trigger-based style) -->
+        <Style x:Key="StatusTextStyle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Margin" Value="0,10" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusDisplay}" Value="RUNNING">
+                    <Setter Property="Foreground" Value="Green" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusDisplay}" Value="PAUSED">
+                    <Setter Property="Foreground" Value="Orange" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusDisplay}" Value="STOPPED">
+                    <Setter Property="Foreground" Value="Red" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Icon Button Style -->
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource Theme.ButtonStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource SegoeMDL2}" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Width" Value="50" />
+            <Setter Property="Height" Value="50" />
+            <Setter Property="Margin" Value="5" />
+        </Style>
+
+        <Style x:Key="SmallIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="FloatingIconActionButton" TargetType="Button" BasedOn="{StaticResource Theme.ButtonStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource SegoeMDL2}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="PanelGroupBox" TargetType="GroupBox">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextBrush}" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+
+        <Style x:Key="ColorPickerButton" TargetType="Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="{DynamicResource Theme.SecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.PrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="{DynamicResource Theme.BackgroundImageBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Auto">
+            <Grid Margin="20" MinWidth="980" MinHeight="680">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" MinWidth="560" />
+                    <ColumnDefinition Width="*" MinWidth="360" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Row="0" Grid.Column="0" Margin="0,0,16,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <GroupBox Header="Timer" Style="{StaticResource PanelGroupBox}" Margin="0,0,0,12">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding StatusDisplay, StringFormat='STATUS: {0}'}"
+                                       Style="{StaticResource StatusTextStyle}"
+                                       HorizontalAlignment="Center" />
+
+                            <TextBlock Text="{Binding CurrentTask.Title, FallbackValue='No Active Timer'}"
+                                       FontSize="26"
+                                       HorizontalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Theme.TextBrush}" />
+
+                            <TextBlock Text="{Binding RemainingTimeDisplay}"
+                                       FontSize="76"
+                                       FontWeight="Bold"
+                                       Margin="0,2,0,6"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.PrimaryBrush}" />
+
+                            <UniformGrid Columns="4" HorizontalAlignment="Center">
+                                <Button Content="&#xE768;" Command="{Binding StartCommand}"
+                                        Style="{StaticResource IconButton}" ToolTip="Start"/>
+                                <Button Content="&#xE769;" Command="{Binding PauseCommand}"
+                                        Style="{StaticResource IconButton}" ToolTip="Pause"/>
+                                <Button Content="&#xE71A;" Command="{Binding StopCommand}"
+                                        Style="{StaticResource IconButton}" ToolTip="Stop"/>
+                                <Button Content="&#xE72C;" Command="{Binding ResetCommand}"
+                                        Style="{StaticResource IconButton}" ToolTip="Reset"/>
+                            </UniformGrid>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Grid.Row="1" Header="Create or Edit Timer" Style="{StaticResource PanelGroupBox}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="160" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock Text="Title" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <TextBox Text="{Binding NewTaskTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,5" Padding="7"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Time (HH:mm:ss)" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <TextBox Text="{Binding NewTaskTimeInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,5" Padding="7"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                <TextBlock Text="Notification Text" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <TextBox Text="{Binding NewTaskNotificationText, UpdateSourceTrigger=PropertyChanged}" Margin="0,5" Padding="7"/>
+                            </StackPanel>
+
+                            <WrapPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <Button Content="{Binding PresetEditStatus}" Margin="0,0,8,0" MinWidth="122" Height="35"
+                                        Command="{Binding AddToPresetsCommand}"
+                                        Style="{DynamicResource Theme.ButtonStyle}" />
+                                <Button Content="Cancel Edit" Margin="0,0,8,0" MinWidth="100" Height="35"
+                                        Command="{Binding CancelPresetEditCommand}"
+                                        Style="{DynamicResource Theme.ButtonStyle}" />
+                                <Button Content="Add to Queue" MinWidth="116" Height="35"
+                                        Command="{Binding AddCustomTaskCommand}"
+                                        Style="{DynamicResource Theme.ButtonStyle}" />
+                            </WrapPanel>
+                        </Grid>
+                    </GroupBox>
+                </Grid>
+
+                <GroupBox Grid.Row="0" Grid.Column="1" Header="Queue" Style="{StaticResource PanelGroupBox}" Margin="0,0,0,16">
+                    <ListBox ItemsSource="{Binding Queue}"
+                             MinHeight="315"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             dd:DragDrop.IsDragSource="True"
+                             dd:DragDrop.IsDropTarget="True"
+                             dd:DragDrop.DropHandler="{Binding}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Theme.SecondaryBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="118" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Theme.TextBrush}" />
+                                            <TextBlock Opacity="0.75" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}">
+                                                <TextBlock.Text>
+                                                    <Binding Path="Duration">
+                                                        <Binding.StringFormat>{0:hh\:mm\:ss}</Binding.StringFormat>
+                                                    </Binding>
+                                                </TextBlock.Text>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <UniformGrid Grid.Column="1" Columns="3" HorizontalAlignment="Right">
+                                            <Button Content="&#xE74A;" Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SmallIconButton}" ToolTip="Move Up"/>
+                                            <Button Content="&#xE74B;" Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SmallIconButton}" ToolTip="Move Down"/>
+                                            <Button Content="&#xE74D;" Command="{Binding DataContext.RemoveFromQueueCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SmallIconButton}" ToolTip="Remove"/>
+                                        </UniformGrid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </GroupBox>
+
+                <GroupBox Grid.Row="1" Grid.Column="0" Header="Presets" Style="{StaticResource PanelGroupBox}" Margin="0,0,16,0">
+                    <ListBox ItemsSource="{Binding History}"
+                             MinHeight="250"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Theme.SecondaryBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="82" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Button Command="{Binding DataContext.SelectPresetCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{DynamicResource Theme.ButtonStyle}"
+                                                HorizontalAlignment="Stretch"
+                                                Padding="10,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Title}" Grid.Column="0" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Opacity="0.8" Margin="8,0,0,0">
+                                                    <TextBlock.Text>
+                                                        <Binding Path="Duration">
+                                                            <Binding.StringFormat>({0:hh\:mm\:ss})</Binding.StringFormat>
+                                                        </Binding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Button>
+
+                                        <UniformGrid Grid.Column="1" Columns="2" HorizontalAlignment="Right">
+                                            <Button Content="&#xE70F;" Command="{Binding DataContext.EditPresetCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SmallIconButton}" ToolTip="Edit Preset"/>
+                                            <Button Content="&#xE74D;" Command="{Binding DataContext.DeletePresetCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource SmallIconButton}" ToolTip="Delete Preset"/>
+                                        </UniformGrid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </GroupBox>
+
+                <GroupBox Grid.Row="1" Grid.Column="1" Header="Theme and Notifications" Style="{StaticResource PanelGroupBox}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
+                                <TextBlock Text="Theme Name" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <TextBox Text="{Binding ThemeName, UpdateSourceTrigger=PropertyChanged}" Padding="5" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,8">
+                                <TextBlock Text="Background Color" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <Button Command="{Binding PickColorCommand}" CommandParameter="Background" Style="{StaticResource ColorPickerButton}">
+                                    <DockPanel>
+                                        <Border Width="24" Height="18" Background="{Binding BackgroundColor}" BorderBrush="#66000000" BorderThickness="1" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding BackgroundColor}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,8,8">
+                                <TextBlock Text="Primary Color" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <Button Command="{Binding PickColorCommand}" CommandParameter="Primary" Style="{StaticResource ColorPickerButton}">
+                                    <DockPanel>
+                                        <Border Width="24" Height="18" Background="{Binding PrimaryColor}" BorderBrush="#66000000" BorderThickness="1" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding PrimaryColor}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,0,0,8">
+                                <TextBlock Text="Secondary Color" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <Button Command="{Binding PickColorCommand}" CommandParameter="Secondary" Style="{StaticResource ColorPickerButton}">
+                                    <DockPanel>
+                                        <Border Width="24" Height="18" Background="{Binding SecondaryColor}" BorderBrush="#66000000" BorderThickness="1" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding SecondaryColor}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,8">
+                                <TextBlock Text="Text Color" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <Button Command="{Binding PickColorCommand}" CommandParameter="Text" Style="{StaticResource ColorPickerButton}">
+                                    <DockPanel>
+                                        <Border Width="24" Height="18" Background="{Binding TextColor}" BorderBrush="#66000000" BorderThickness="1" DockPanel.Dock="Left" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding TextColor}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="8,0,0,8">
+                                <TextBlock Text="Popup Animation" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                                <ComboBox ItemsSource="{Binding NotificationAnimationOptions}"
+                                          SelectedItem="{Binding NotificationAnimation}"
+                                          Padding="5" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Background Image" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                        <DockPanel Margin="0,4,0,8">
+                            <Button Content="Clear" Command="{Binding ClearBackgroundImageCommand}" Width="58" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Browse" Command="{Binding BrowseBackgroundImageCommand}" Width="70" Margin="0,0,6,0" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <TextBox Text="{Binding BackgroundImagePath, UpdateSourceTrigger=PropertyChanged}" Padding="5" />
+                        </DockPanel>
+
+                        <TextBlock Text="{Binding BackgroundImageOpacity, StringFormat='Image Opacity: {0:P0}'}" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                        <Slider Minimum="0" Maximum="1" TickFrequency="0.05" Value="{Binding BackgroundImageOpacity, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,8" />
+
+                        <TextBlock Text="Cursor" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                        <DockPanel Margin="0,4,0,8">
+                            <Button Content="Clear" Command="{Binding ClearCursorCommand}" Width="58" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Browse" Command="{Binding BrowseCursorCommand}" Width="70" Margin="0,0,6,0" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <TextBox Text="{Binding CursorPath, UpdateSourceTrigger=PropertyChanged}" Padding="5" />
+                        </DockPanel>
+
+                        <TextBlock Text="Notification Sound" FontSize="12" Foreground="{DynamicResource Theme.TextBrush}" />
+                        <DockPanel Margin="0,4,0,8">
+                            <Button Content="Clear" Command="{Binding ClearNotificationSoundCommand}" Width="58" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Browse" Command="{Binding BrowseNotificationSoundCommand}" Width="70" Margin="0,0,6,0" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <TextBox Text="{Binding NotificationSoundPath, UpdateSourceTrigger=PropertyChanged}" Padding="5" />
+                        </DockPanel>
+
+                        <DockPanel Margin="0,4,0,6">
+                            <Button Content="Add Icon" Command="{Binding AddFloatingIconCommand}" Width="86" Height="32" DockPanel.Dock="Right"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <TextBlock Text="Floating Icons" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Theme.TextBrush}" />
+                        </DockPanel>
+
+                        <ListBox ItemsSource="{Binding FloatingIcons}"
+                                 MaxHeight="140"
+                                 Margin="0,0,0,8"
+                                 Background="Transparent"
+                                 BorderBrush="{DynamicResource Theme.SecondaryBrush}"
+                                 HorizontalContentAlignment="Stretch"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Theme.SecondaryBrush}" BorderThickness="0,0,0,1" Padding="0,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="164" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Theme.TextBrush}" />
+                                                <TextBlock FontSize="11" Opacity="0.72" Foreground="{DynamicResource Theme.TextBrush}">
+                                                    <TextBlock.Text>
+                                                        <MultiBinding StringFormat="Size {0:0}px  Opacity {1:P0}">
+                                                            <Binding Path="Size" />
+                                                            <Binding Path="Opacity" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <UniformGrid Grid.Column="1" Columns="5" HorizontalAlignment="Right">
+                                                <Button Content="-" Command="{Binding DataContext.DecreaseFloatingIconSizeCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource FloatingIconActionButton}" FontFamily="Segoe UI Semibold" ToolTip="Smaller"/>
+                                                <Button Content="+" Command="{Binding DataContext.IncreaseFloatingIconSizeCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource FloatingIconActionButton}" FontFamily="Segoe UI Semibold" ToolTip="Larger"/>
+                                                <Button Content="&#xE706;" Command="{Binding DataContext.DecreaseFloatingIconOpacityCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource FloatingIconActionButton}" ToolTip="Less Opaque"/>
+                                                <Button Content="&#xE707;" Command="{Binding DataContext.IncreaseFloatingIconOpacityCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource FloatingIconActionButton}" ToolTip="More Opaque"/>
+                                                <Button Content="&#xE74D;" Command="{Binding DataContext.RemoveFloatingIconCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource FloatingIconActionButton}" ToolTip="Remove"/>
+                                            </UniformGrid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <WrapPanel HorizontalAlignment="Right">
+                            <Button Content="Import" Command="{Binding ImportThemeCommand}" Width="75" Height="32" Margin="0,0,6,0"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Export" Command="{Binding ExportThemeCommand}" Width="75" Height="32" Margin="0,0,6,0"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Reset" Command="{Binding ResetThemeCommand}" Width="70" Height="32" Margin="0,0,6,0"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Test" Command="{Binding TestNotificationCommand}" Width="70" Height="32" Margin="0,0,6,0"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                            <Button Content="Apply" Command="{Binding ApplyThemeCommand}" Width="75" Height="32"
+                                    Style="{DynamicResource Theme.ButtonStyle}" />
+                        </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </GroupBox>
+            </Grid>
+        </ScrollViewer>
+        <ItemsControl x:Name="FloatingIconLayer"
+                      ItemsSource="{Binding FloatingIcons}"
+                      IsHitTestVisible="True"
+                      Panel.ZIndex="10">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Canvas />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemContainerStyle>
+                <Style TargetType="ContentPresenter">
+                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                </Style>
+            </ItemsControl.ItemContainerStyle>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="Transparent"
+                            Cursor="SizeAll"
+                            MouseLeftButtonDown="FloatingIcon_MouseLeftButtonDown"
+                            MouseMove="FloatingIcon_MouseMove"
+                            MouseLeftButtonUp="FloatingIcon_MouseLeftButtonUp">
+                        <Image Source="{Binding ImagePath}"
+                               Width="{Binding Size}"
+                               Height="{Binding Size}"
+                               Opacity="{Binding Opacity}"
+                               Stretch="Uniform" />
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+</Window>
